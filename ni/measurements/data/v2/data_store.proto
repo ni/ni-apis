@@ -30,6 +30,7 @@ message ErrorInformation {
 }
 
 // Represents structured JSON data
+// Object members may contain any JSON kind, including nested objects and arrays.
 message JsonValue {
   // Required. The JSON content.
   google.protobuf.Struct value = 1;
@@ -40,7 +41,7 @@ message JsonValue {
   map<string, ni.protobuf.types.AttributeValue> attributes = 3;
 }
 
-// Represents a condition value.
+// Represents a condition value. Exactly one value must be set.
 message ConditionValue {
   oneof value {
     ni.protobuf.types.Scalar scalar = 1;
@@ -51,6 +52,8 @@ message ConditionValue {
 // Represents an immutable operational condition value associated with a Step.
 // Conditions are not updated in place. AddCondition with the same name and a
 // different value replaces the Step's association with another Condition value.
+// Changes to a Step's Conditions also affect its existing Measurements,
+// but do not change the Conditions of other Steps.
 message Condition {
   // Required. Immutable and unique within a Step by exact, case-sensitive name.
   string name = 1;
@@ -65,8 +68,15 @@ message Condition {
 }
 
 // Represents inline measurement data or a reference to externally stored data.
+// On create, supply one inline value. Supplying data_moniker fails with
+// INVALID_ARGUMENT.
+// GetMeasurement and QueryMeasurements return scalar and JSON values inline
+// and non-scalar values as monikers. ReadMeasurementValues returns each
+// selected value inline, never a moniker.
+// Value-level attributes are distinct from the owning Measurement's extension.
 message MeasurementValue {
   oneof value {
+    // Output only.
     ni.datamonikers.v1.Moniker data_moniker = 1;
     ni.protobuf.types.Scalar scalar = 2;
     ni.protobuf.types.Vector vector = 3;
@@ -168,6 +178,11 @@ message Measurement {
   // stores this value as provenance and does not derive Outcome from it.
   string comparison_type = 29;
   // Optional. Labels used to classify the measurement.
+  // On create and update, exact case-sensitive duplicates are merged without
+  // trimming. At most 100 distinct non-blank labels, each without U+0000 and
+  // at most 256 Unicode scalar values. Updates replace the complete set;
+  // response order is unspecified. An explicit update_mask selecting keywords
+  // can clear the set.
   repeated string keywords = 30;
 }
 
@@ -217,6 +232,11 @@ message TestResult {
   // Optional. Direct reference to the UUT product definition.
   string uut_id = 18;
   // Optional. Labels used to classify the test result.
+  // On create and update, exact case-sensitive duplicates are merged without
+  // trimming. At most 100 distinct non-blank labels, each without U+0000 and
+  // at most 256 Unicode scalar values. Updates replace the complete set;
+  // response order is unspecified. An explicit update_mask selecting keywords
+  // can clear the set.
   repeated string keywords = 19;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
@@ -312,6 +332,11 @@ message Step {
   // Reserved for a future schema associated with the extension. Must be empty.
   string schema_id = 15;
   // Optional. Labels used to classify the step.
+  // On create and update, exact case-sensitive duplicates are merged without
+  // trimming. At most 100 distinct non-blank labels, each without U+0000 and
+  // at most 256 Unicode scalar values. Updates replace the complete set;
+  // response order is unspecified. An explicit update_mask selecting keywords
+  // can clear the set.
   repeated string keywords = 16;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,

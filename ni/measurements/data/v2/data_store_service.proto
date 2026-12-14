@@ -23,6 +23,22 @@ option ruby_package = "NI::Measurements::Data::V2";
 // limit fails with RESOURCE_EXHAUSTED before changing data.
 // Create and update responses populate canonical relationship ID fields and
 // omit nested and expanded related resources.
+//
+// Update masks select top-level mutable protobuf fields. Nested paths,
+// wildcards, immutable fields, output-only fields, and relationships managed
+// through dedicated RPCs are rejected with INVALID_ARGUMENT.
+//
+// Query continuation uses live data, not a snapshot. Concurrent changes to
+// query membership or ordering can cause omissions or duplicates.
+// Tokens are opaque continuation hints, not authorization credentials. They
+// are not confidential and may expose ordering values omitted by read_mask;
+// do not log them. Every page validates the current request and authorization.
+// Do not modify tokens or reuse them with another query, read_mask, Query
+// RPC, or data store. Invalid continuation may return INVALID_ARGUMENT;
+// other misuse may resume at an unexpected position.
+// Tokens are reusable and have no age-based expiry. Compatible service
+// restarts do not invalidate them. Compatibility across service upgrades or
+// incompatible data-store changes is not guaranteed.
 service DataStoreService {
   // Test result operations
   rpc CreateTestResult(CreateTestResultRequest) returns (TestResult);
@@ -34,7 +50,10 @@ service DataStoreService {
   rpc UpdateTestResult(UpdateTestResultRequest) returns (TestResult);
   rpc BatchUpdateTestResults(BatchUpdateTestResultsRequest) returns (BatchUpdateTestResultsResponse);
 
+  // Adds existing metadata links without adding them to existing Measurements.
   rpc AddTestResultMetadata(AddTestResultMetadataRequest) returns (AddTestResultMetadataResponse);
+  // Removes links, not metadata resources. Fails if a child Measurement still
+  // references any requested metadata item.
   rpc RemoveTestResultMetadata(RemoveTestResultMetadataRequest) returns (RemoveTestResultMetadataResponse);
 
   rpc DeleteTestResult(DeleteTestResultRequest) returns (google.protobuf.Empty);
@@ -68,6 +87,7 @@ service DataStoreService {
   rpc BatchUpdateMeasurements(BatchUpdateMeasurementsRequest) returns (BatchUpdateMeasurementsResponse);
 
   rpc AddMeasurementMetadata(AddMeasurementMetadataRequest) returns (AddMeasurementMetadataResponse);
+  // Removes links without deleting the metadata resources or parent links.
   rpc RemoveMeasurementMetadata(RemoveMeasurementMetadataRequest) returns (RemoveMeasurementMetadataResponse);
 
   rpc DeleteMeasurement(DeleteMeasurementRequest) returns (google.protobuf.Empty);
@@ -96,6 +116,8 @@ message GetTestResultRequest {
   // Required. The test result identifier.
   string test_result_id = 1;
   // Optional. Fields to return on the requested TestResult.
+  // Omitted or empty does not restrict returned fields. Only top-level
+  // protobuf field names are supported.
   google.protobuf.FieldMask read_mask = 2;
 }
 
@@ -103,15 +125,24 @@ message QueryTestResultsRequest {
   // Optional. An OData query expression. The gRPC API rejects $select, $count,
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
+  // $top limits the entire traversal; initial $skip applies once.
+  // $skiptoken may carry the complete gRPC next_page_token
+  // instead of page_token, not a raw HTTP OData cursor or next-link URL.
+  // Supplying both inputs, repeated aliases, or an empty alias is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching TestResult. Use this mask
   // instead of OData $select for gRPC projections.
+  // Omitted or empty does not restrict returned fields. Only top-level
+  // protobuf field names are supported.
   google.protobuf.FieldMask read_mask = 2;
   // Optional. Maximum TestResults to return in this page. Zero or unset uses
   // the service default; values above the service maximum are capped.
+  // Negative values fail with INVALID_ARGUMENT. May change between pages.
   int32 page_size = 3;
   // Optional. Opaque token from a previous response's next_page_token. Omit
-  // for the first page; all other request fields must match the original query.
+  // for the first page; repeat the original odata_query options and read_mask
+  // when continuing with the same Query RPC and store. Return the token
+  // unchanged. page_size and the choice of continuation input may change.
   string page_token = 4;
 }
 
@@ -119,8 +150,11 @@ message QueryTestResultsResponse {
   // Matching TestResults as flat resources. Use QuerySteps to retrieve their
   // Steps.
   repeated TestResult test_results = 1;
-  // Token for the next page. Empty when the query is complete. A page may be
-  // empty and still carry a token.
+  // Token for the next page. Empty when the query is complete.
+  // A nonempty token always accompanies at least one resource and means more
+  // matches remained when the page was evaluated. Short nonempty pages may
+  // continue. An empty page is terminal, including when intervening changes
+  // remove all remaining matches.
   string next_page_token = 2;
 }
 
@@ -212,6 +246,8 @@ message GetStepRequest {
   // Required. The step identifier.
   string step_id = 1;
   // Optional. Fields to return on the requested Step.
+  // Omitted or empty does not restrict returned fields. Only top-level
+  // protobuf field names are supported.
   google.protobuf.FieldMask read_mask = 2;
 }
 
@@ -219,15 +255,24 @@ message QueryStepsRequest {
   // Optional. An OData query expression. The gRPC API rejects $select, $count,
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
+  // $top limits the entire traversal; initial $skip applies once.
+  // $skiptoken may carry the complete gRPC next_page_token
+  // instead of page_token, not a raw HTTP OData cursor or next-link URL.
+  // Supplying both inputs, repeated aliases, or an empty alias is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching Step. Use this mask instead
   // of OData $select for gRPC projections.
+  // Omitted or empty does not restrict returned fields. Only top-level
+  // protobuf field names are supported.
   google.protobuf.FieldMask read_mask = 2;
   // Optional. Maximum Steps to return in this page. Zero or unset uses the
   // service default; values above the service maximum are capped.
+  // Negative values fail with INVALID_ARGUMENT. May change between pages.
   int32 page_size = 3;
   // Optional. Opaque token from a previous response's next_page_token. Omit
-  // for the first page; all other request fields must match the original query.
+  // for the first page; repeat the original odata_query options and read_mask
+  // when continuing with the same Query RPC and store. Return the token
+  // unchanged. page_size and the choice of continuation input may change.
   string page_token = 4;
 }
 
@@ -235,8 +280,11 @@ message QueryStepsResponse {
   // Matching Steps as flat resources. Descendants are returned as
   // separate matching Steps linked through parent_step_id.
   repeated Step steps = 1;
-  // Token for the next page. Empty when the query is complete. A page may be
-  // empty and still carry a token.
+  // Token for the next page. Empty when the query is complete.
+  // A nonempty token always accompanies at least one resource and means more
+  // matches remained when the page was evaluated. Short nonempty pages may
+  // continue. An empty page is terminal, including when intervening changes
+  // remove all remaining matches.
   string next_page_token = 2;
 }
 
@@ -269,6 +317,7 @@ message AddConditionRequest {
   string step_id = 1;
   // Required. Adding the same name and value again has no effect. Adding the
   // same name with a different value changes the Step to use the new value.
+  // Also updates the Step's existing Measurements.
   Condition condition = 2;
 }
 
@@ -280,6 +329,8 @@ message RemoveConditionRequest {
   // Required. The step identifier.
   string step_id = 1;
   // Required. Exact, case-sensitive condition name.
+  // Removes the association from the Step and its Measurements.
+  // A missing association returns NOT_FOUND.
   string condition_name = 2;
 }
 
@@ -327,6 +378,8 @@ message GetMeasurementRequest {
   // Required. The measurement identifier.
   string measurement_id = 1;
   // Optional. Fields and related resources to return.
+  // Omitted or empty does not restrict returned fields. Only top-level
+  // protobuf field names are supported.
   google.protobuf.FieldMask read_mask = 2;
 }
 
@@ -334,22 +387,34 @@ message QueryMeasurementsRequest {
   // Optional. An OData query expression. The gRPC API rejects $select, $count,
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
+  // $top limits the entire traversal; initial $skip applies once.
+  // $skiptoken may carry the complete gRPC next_page_token
+  // instead of page_token, not a raw HTTP OData cursor or next-link URL.
+  // Supplying both inputs, repeated aliases, or an empty alias is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching Measurement. Use this mask
   // instead of OData $select for gRPC projections.
+  // Omitted or empty does not restrict returned fields. Only top-level
+  // protobuf field names are supported.
   google.protobuf.FieldMask read_mask = 2;
   // Optional. Maximum Measurements to return in this page. Zero or unset uses
   // the service default; values above the service maximum are capped.
+  // Negative values fail with INVALID_ARGUMENT. May change between pages.
   int32 page_size = 3;
   // Optional. Opaque token from a previous response's next_page_token. Omit
-  // for the first page; all other request fields must match the original query.
+  // for the first page; repeat the original odata_query options and read_mask
+  // when continuing with the same Query RPC and store. Return the token
+  // unchanged. page_size and the choice of continuation input may change.
   string page_token = 4;
 }
 
 message QueryMeasurementsResponse {
   repeated Measurement measurements = 1;
-  // Token for the next page. Empty when the query is complete. A page may be
-  // empty and still carry a token.
+  // Token for the next page. Empty when the query is complete.
+  // A nonempty token always accompanies at least one resource and means more
+  // matches remained when the page was evaluated. Short nonempty pages may
+  // continue. An empty page is terminal, including when intervening changes
+  // remove all remaining matches.
   string next_page_token = 2;
 }
 
@@ -422,6 +487,8 @@ message ReadMeasurementValuesRequest {
   // Required. The Measurement identifier.
   string measurement_id = 1;
   // Optional. Selects fields to read. Omitted or empty selects all three.
+  // Only value, upper_limit, and lower_limit are supported; nested paths and
+  // wildcards are invalid.
   google.protobuf.FieldMask read_mask = 2;
 }
 
