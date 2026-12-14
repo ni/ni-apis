@@ -76,7 +76,8 @@ message Condition {
 // Value-level attributes are distinct from the owning Measurement's extension.
 message MeasurementValue {
   oneof value {
-    // Output only.
+    // Output only. Use the returned moniker with MonikerService.ReadFromMoniker
+    // to read the referenced data.
     ni.datamonikers.v1.Moniker data_moniker = 1;
     ni.protobuf.types.Scalar scalar = 2;
     ni.protobuf.types.Vector vector = 3;
