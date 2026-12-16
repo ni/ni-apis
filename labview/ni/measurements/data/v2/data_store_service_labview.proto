@@ -40,6 +40,9 @@ option ruby_package = "NI::Measurements::Data::V2";
 // Update masks select top-level mutable protobuf fields. Nested paths,
 // wildcards, immutable fields, output-only fields, and relationships managed
 // through dedicated RPCs are rejected with INVALID_ARGUMENT.
+// LabVIEW companion: a LabVIEW cluster sends every field, including empty
+// timestamps, durations, and error_information. Always send an explicit
+// update_mask so only the selected fields change.
 //
 // Keyword fields on Measurement, TestResult, and Step share these rules.
 // On create and update, exact case-sensitive duplicates are merged without
