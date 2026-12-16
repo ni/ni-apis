@@ -29,13 +29,14 @@ message ErrorInformation {
   string source = 3;
 }
 
-// Represents structured JSON data
-// Object members may contain any JSON kind, including nested objects and arrays.
+// Represents structured JSON data. Object members may contain any JSON kind,
+// including nested objects and arrays. Every google.protobuf.Value must set
+// a kind; an unset Value fails with INVALID_ARGUMENT.
 message JsonValue {
   // Required. The JSON content.
   google.protobuf.Struct value = 1;
-  // Reserved for a schema associated with the JSON content. Schema validation
-  // is not implemented for the preview; requests that set this field fail.
+  // Reserved for a future schema associated with the JSON content. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 2;
   // Optional. Metadata attached to the complete JSON value.
   map<string, ni.protobuf.types.AttributeValue> attributes = 3;
@@ -50,10 +51,7 @@ message ConditionValue {
 }
 
 // Represents an immutable operational condition value associated with a Step.
-// Conditions are not updated in place. AddCondition with the same name and a
-// different value replaces the Step's association with another Condition value.
-// Changes to a Step's Conditions also affect its existing Measurements,
-// but do not change the Conditions of other Steps.
+// Conditions are not updated in place.
 message Condition {
   // Required. Immutable and unique within a Step by exact, case-sensitive name.
   string name = 1;
@@ -68,12 +66,11 @@ message Condition {
 }
 
 // Represents inline measurement data or a reference to externally stored data.
-// On create, supply one inline value. Supplying data_moniker fails with
-// INVALID_ARGUMENT.
-// GetMeasurement and QueryMeasurements return scalar and JSON values inline
-// and non-scalar values as monikers. ReadMeasurementValues returns selected
-// values inline when present, never as monikers.
-// Value-level attributes are distinct from the owning Measurement's extension.
+// On create, set exactly one inline value; setting data_moniker fails with
+// INVALID_ARGUMENT. Responses return scalar and JSON values inline and other
+// value types as data_moniker. Use ReadMeasurementValues to read them inline.
+// Attributes on the value type (for example, JsonValue.attributes) are stored
+// with the value and are separate from Measurement.extension.
 message MeasurementValue {
   oneof value {
     // Output only. Use the returned moniker with MonikerService.ReadFromMoniker
@@ -144,8 +141,11 @@ message Measurement {
   ErrorInformation error_information = 17;
   // Optional. Open custom data; values may be any JSON kind. An update that
   // selects this field replaces the whole value.
+  // Every google.protobuf.Value must set a kind; an unset Value fails with
+  // INVALID_ARGUMENT.
   google.protobuf.Struct extension = 18;
-  // Reserved for a future schema associated with the extension. Must be empty.
+  // Reserved for a future schema associated with the extension. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 19;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
@@ -153,7 +153,7 @@ message Measurement {
   // If all three are set, they are preserved without checking that they agree.
   // Timing on the owning Step or TestResult does not update this Measurement.
   ni.protobuf.types.PrecisionDuration duration = 20;
-  // Output only. Conditions copied from the owning Step.
+  // Output only. The owning Step's current Conditions.
   repeated Condition conditions = 21;
   // Output only.
   ni.protobuf.types.PrecisionTimestamp created_at = 22;
@@ -164,26 +164,25 @@ message Measurement {
   // Output only.
   string updated_by = 25;
   // Optional. On create, find or create these items and merge their IDs with
-  // software_item_ids, removing duplicates. Populated on reads only when
-  // requested by read_mask or OData expansion.
+  // software_item_ids, removing duplicates. gRPC reads do not populate these,
+  // even when selected by read_mask; use software_item_ids. HTTP OData
+  // expansion may populate this field.
   repeated ni.measurements.metadata.v1.SoftwareItem software_items = 26;
   // Optional. On create, find or create these items and merge their IDs with
-  // hardware_item_ids, removing duplicates. Populated on reads only when
-  // requested by read_mask or OData expansion.
+  // hardware_item_ids, removing duplicates. gRPC reads do not populate these,
+  // even when selected by read_mask; use hardware_item_ids. HTTP OData
+  // expansion may populate this field.
   repeated ni.measurements.metadata.v1.HardwareItem hardware_items = 27;
   // Optional. On create, find or create these items and merge their IDs with
-  // test_adapter_ids, removing duplicates. Populated on reads only when
-  // requested by read_mask or OData expansion.
+  // test_adapter_ids, removing duplicates. gRPC reads do not populate these,
+  // even when selected by read_mask; use test_adapter_ids. HTTP OData
+  // expansion may populate this field.
   repeated ni.measurements.metadata.v1.TestAdapter test_adapters = 28;
   // Optional. Immutable publisher-defined comparison operation. The service
   // stores this value as provenance and does not derive Outcome from it.
   string comparison_type = 29;
   // Optional. Labels used to classify the measurement.
-  // On create and update, exact case-sensitive duplicates are merged without
-  // trimming. At most 100 distinct non-blank labels, each without U+0000 and
-  // at most 256 UTF-8 bytes. Updates replace the complete set;
-  // response order is unspecified. An explicit update_mask selecting keywords
-  // can clear the set.
+  // See DataStoreService keyword rules.
   repeated string keywords = 30;
 }
 
@@ -227,17 +226,16 @@ message TestResult {
   string link = 15;
   // Optional. Open custom data; values may be any JSON kind. An update that
   // selects this field replaces the whole value.
+  // Every google.protobuf.Value must set a kind; an unset Value fails with
+  // INVALID_ARGUMENT.
   google.protobuf.Struct extension = 16;
-  // Reserved for a future schema associated with the extension. Must be empty.
+  // Reserved for a future schema associated with the extension. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 17;
   // Optional. Direct reference to the UUT product definition.
   string uut_id = 18;
   // Optional. Labels used to classify the test result.
-  // On create and update, exact case-sensitive duplicates are merged without
-  // trimming. At most 100 distinct non-blank labels, each without U+0000 and
-  // at most 256 Unicode scalar values. Updates replace the complete set;
-  // response order is unspecified. An explicit update_mask selecting keywords
-  // can clear the set.
+  // See DataStoreService keyword rules.
   repeated string keywords = 19;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
@@ -257,36 +255,40 @@ message TestResult {
   // QuerySteps to read the hierarchy as a flat, paged collection.
   repeated Step steps = 25;
   // Optional. On create or update, use either uut_instance_id or this inline
-  // resource, not both. Populated on reads only when requested by read_mask or
-  // OData expansion.
+  // resource, not both. gRPC reads do not populate it, even when selected by
+  // read_mask; use uut_instance_id. HTTP OData expansion may populate it.
   ni.measurements.metadata.v1.UutInstance uut_instance = 26;
   // Optional. On create or update, use either operator_id or this inline
-  // resource, not both. Populated on reads only when requested by read_mask or
-  // OData expansion.
+  // resource, not both. gRPC reads do not populate it, even when selected by
+  // read_mask; use operator_id. HTTP OData expansion may populate it.
   ni.measurements.metadata.v1.Operator operator = 27;
   // Optional. On create or update, use either test_station_id or this inline
-  // resource, not both. Populated on reads only when requested by read_mask or
-  // OData expansion.
+  // resource, not both. gRPC reads do not populate it, even when selected by
+  // read_mask; use test_station_id. HTTP OData expansion may populate it.
   ni.measurements.metadata.v1.TestStation test_station = 28;
   // Optional. On create or update, use either test_description_id or this
-  // inline resource, not both. Populated on reads only when requested by
-  // read_mask or OData expansion.
+  // inline resource, not both. gRPC reads do not populate it, even when
+  // selected by read_mask; use test_description_id. HTTP OData expansion may
+  // populate it.
   ni.measurements.metadata.v1.TestDescription test_description = 29;
   // Optional. On create or update, use either uut_id or this inline resource,
-  // not both. Populated on reads only when requested by read_mask or OData
-  // expansion.
+  // not both. gRPC reads do not populate it, even when selected by read_mask;
+  // use uut_id. HTTP OData expansion may populate it.
   ni.measurements.metadata.v1.Uut uut = 30;
   // Optional. On create, find or create these items and merge their IDs with
-  // software_item_ids, removing duplicates. Populated on reads only when
-  // requested by read_mask or OData expansion.
+  // software_item_ids, removing duplicates. gRPC reads do not populate these,
+  // even when selected by read_mask; use software_item_ids. HTTP OData
+  // expansion may populate this field.
   repeated ni.measurements.metadata.v1.SoftwareItem software_items = 31;
   // Optional. On create, find or create these items and merge their IDs with
-  // hardware_item_ids, removing duplicates. Populated on reads only when
-  // requested by read_mask or OData expansion.
+  // hardware_item_ids, removing duplicates. gRPC reads do not populate these,
+  // even when selected by read_mask; use hardware_item_ids. HTTP OData
+  // expansion may populate this field.
   repeated ni.measurements.metadata.v1.HardwareItem hardware_items = 32;
   // Optional. On create, find or create these items and merge their IDs with
-  // test_adapter_ids, removing duplicates. Populated on reads only when
-  // requested by read_mask or OData expansion.
+  // test_adapter_ids, removing duplicates. gRPC reads do not populate these,
+  // even when selected by read_mask; use test_adapter_ids. HTTP OData
+  // expansion may populate this field.
   repeated ni.measurements.metadata.v1.TestAdapter test_adapters = 33;
 }
 
@@ -329,15 +331,14 @@ message Step {
   // integrations may store code-module inputs, outputs, and additional results
   // here when they are not represented as Conditions or Measurements. An update
   // that selects this field replaces the whole value.
+  // Every google.protobuf.Value must set a kind; an unset Value fails with
+  // INVALID_ARGUMENT.
   google.protobuf.Struct extension = 14;
-  // Reserved for a future schema associated with the extension. Must be empty.
+  // Reserved for a future schema associated with the extension. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 15;
   // Optional. Labels used to classify the step.
-  // On create and update, exact case-sensitive duplicates are merged without
-  // trimming. At most 100 distinct non-blank labels, each without U+0000 and
-  // at most 256 Unicode scalar values. Updates replace the complete set;
-  // response order is unspecified. An explicit update_mask selecting keywords
-  // can clear the set.
+  // See DataStoreService keyword rules.
   repeated string keywords = 16;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
@@ -361,15 +362,15 @@ message Step {
   // Input on create and output when explicitly requested. Use AddCondition and
   // RemoveCondition to modify existing conditions.
   repeated Condition conditions = 24;
-  // Input on create and output when explicitly requested. Use Measurement
-  // methods to modify existing measurements.
+  // Input on create only. gRPC reads do not populate nested Measurements; use
+  // QueryMeasurements to read them and Measurement methods to modify them.
   repeated Measurement measurements = 25;
   // Input only. Recursively nested child Steps created with this Step. Use
   // QuerySteps to read child Steps as a flat, paged collection.
   repeated Step children = 26;
   // Optional. On create or update, supply either test_id or test; supplying
-  // both is invalid. On reads, test is populated only when requested by
-  // read_mask or OData expansion.
+  // both is invalid. gRPC reads do not populate test, even when selected by
+  // read_mask; use test_id. HTTP OData expansion may populate it.
   ni.measurements.metadata.v1.Test test = 27;
   // Output only. True once this Step has committed at least one direct child.
   // The service manages this historical value and does not clear it after
