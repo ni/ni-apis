@@ -117,15 +117,24 @@ message QueryTestResultsRequest {
   // Optional. An OData query expression. The gRPC API rejects $select, $count,
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
+  // $top limits the entire traversal; initial $skip applies once.
+  // For gRPC pagination, set $skiptoken in odata_query to the complete
+  // next_page_token value from a previous gRPC response instead of using
+  // page_token. Do not use an HTTP OData cursor or next-link URL.
+  // An omitted or empty page_token may accompany $skiptoken, but a nonempty
+  // page_token may not. Repeating $skiptoken or leaving it empty is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching TestResult. Use this mask
   // instead of OData $select for gRPC projections.
   google.protobuf.FieldMask read_mask = 2;
   // Optional. Maximum TestResults to return in this page. Zero or unset uses
   // the service default; values above the service maximum are capped.
+  // Negative values fail with INVALID_ARGUMENT. May change between pages.
   int32 page_size = 3;
   // Optional. Opaque token from a previous response's next_page_token. Omit
-  // for the first page; all other request fields must match the original query.
+  // for the first page; repeat the original odata_query options and read_mask
+  // when continuing with the same Query RPC and store. Return the token
+  // unchanged. page_size and the choice of continuation input may change.
   string page_token = 4;
 }
 
@@ -133,8 +142,11 @@ message QueryTestResultsResponse {
   // Matching TestResults as flat resources. Use QuerySteps to retrieve their
   // Steps.
   repeated TestResult test_results = 1;
-  // Token for the next page. Empty when the query is complete. A page may be
-  // empty and still carry a token.
+  // Token for the next page. Empty when the query is complete.
+  // A nonempty token always accompanies at least one resource and means more
+  // matches remained when the page was evaluated. Short nonempty pages may
+  // continue. An empty page is terminal, including when intervening changes
+  // remove all remaining matches.
   string next_page_token = 2;
 }
 
@@ -234,15 +246,24 @@ message QueryStepsRequest {
   // Optional. An OData query expression. The gRPC API rejects $select, $count,
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
+  // $top limits the entire traversal; initial $skip applies once.
+  // For gRPC pagination, set $skiptoken in odata_query to the complete
+  // next_page_token value from a previous gRPC response instead of using
+  // page_token. Do not use an HTTP OData cursor or next-link URL.
+  // An omitted or empty page_token may accompany $skiptoken, but a nonempty
+  // page_token may not. Repeating $skiptoken or leaving it empty is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching Step. Use this mask instead
   // of OData $select for gRPC projections.
   google.protobuf.FieldMask read_mask = 2;
   // Optional. Maximum Steps to return in this page. Zero or unset uses the
   // service default; values above the service maximum are capped.
+  // Negative values fail with INVALID_ARGUMENT. May change between pages.
   int32 page_size = 3;
   // Optional. Opaque token from a previous response's next_page_token. Omit
-  // for the first page; all other request fields must match the original query.
+  // for the first page; repeat the original odata_query options and read_mask
+  // when continuing with the same Query RPC and store. Return the token
+  // unchanged. page_size and the choice of continuation input may change.
   string page_token = 4;
 }
 
@@ -250,8 +271,11 @@ message QueryStepsResponse {
   // Matching Steps as flat resources. Descendants are returned as
   // separate matching Steps linked through parent_step_id.
   repeated Step steps = 1;
-  // Token for the next page. Empty when the query is complete. A page may be
-  // empty and still carry a token.
+  // Token for the next page. Empty when the query is complete.
+  // A nonempty token always accompanies at least one resource and means more
+  // matches remained when the page was evaluated. Short nonempty pages may
+  // continue. An empty page is terminal, including when intervening changes
+  // remove all remaining matches.
   string next_page_token = 2;
 }
 
@@ -349,22 +373,34 @@ message QueryMeasurementsRequest {
   // Optional. An OData query expression. The gRPC API rejects $select, $count,
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
+  // $top limits the entire traversal; initial $skip applies once.
+  // For gRPC pagination, set $skiptoken in odata_query to the complete
+  // next_page_token value from a previous gRPC response instead of using
+  // page_token. Do not use an HTTP OData cursor or next-link URL.
+  // An omitted or empty page_token may accompany $skiptoken, but a nonempty
+  // page_token may not. Repeating $skiptoken or leaving it empty is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching Measurement. Use this mask
   // instead of OData $select for gRPC projections.
   google.protobuf.FieldMask read_mask = 2;
   // Optional. Maximum Measurements to return in this page. Zero or unset uses
   // the service default; values above the service maximum are capped.
+  // Negative values fail with INVALID_ARGUMENT. May change between pages.
   int32 page_size = 3;
   // Optional. Opaque token from a previous response's next_page_token. Omit
-  // for the first page; all other request fields must match the original query.
+  // for the first page; repeat the original odata_query options and read_mask
+  // when continuing with the same Query RPC and store. Return the token
+  // unchanged. page_size and the choice of continuation input may change.
   string page_token = 4;
 }
 
 message QueryMeasurementsResponse {
   repeated Measurement measurements = 1;
-  // Token for the next page. Empty when the query is complete. A page may be
-  // empty and still carry a token.
+  // Token for the next page. Empty when the query is complete.
+  // A nonempty token always accompanies at least one resource and means more
+  // matches remained when the page was evaluated. Short nonempty pages may
+  // continue. An empty page is terminal, including when intervening changes
+  // remove all remaining matches.
   string next_page_token = 2;
 }
 

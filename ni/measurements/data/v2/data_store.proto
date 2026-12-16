@@ -71,12 +71,13 @@ message Condition {
 // On create, supply one inline value. Supplying data_moniker fails with
 // INVALID_ARGUMENT.
 // GetMeasurement and QueryMeasurements return scalar and JSON values inline
-// and non-scalar values as monikers. ReadMeasurementValues returns each
-// selected value inline, never a moniker.
+// and non-scalar values as monikers. ReadMeasurementValues returns selected
+// values inline when present, never as monikers.
 // Value-level attributes are distinct from the owning Measurement's extension.
 message MeasurementValue {
   oneof value {
-    // Output only.
+    // Output only. Use the returned moniker with MonikerService.ReadFromMoniker
+    // to read the referenced data.
     ni.datamonikers.v1.Moniker data_moniker = 1;
     ni.protobuf.types.Scalar scalar = 2;
     ni.protobuf.types.Vector vector = 3;
@@ -180,7 +181,7 @@ message Measurement {
   // Optional. Labels used to classify the measurement.
   // On create and update, exact case-sensitive duplicates are merged without
   // trimming. At most 100 distinct non-blank labels, each without U+0000 and
-  // at most 256 Unicode scalar values. Updates replace the complete set;
+  // at most 256 UTF-8 bytes. Updates replace the complete set;
   // response order is unspecified. An explicit update_mask selecting keywords
   // can clear the set.
   repeated string keywords = 30;

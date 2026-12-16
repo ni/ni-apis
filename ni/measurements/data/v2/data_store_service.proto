@@ -126,9 +126,11 @@ message QueryTestResultsRequest {
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
   // $top limits the entire traversal; initial $skip applies once.
-  // $skiptoken may carry the complete gRPC next_page_token
-  // instead of page_token, not a raw HTTP OData cursor or next-link URL.
-  // Supplying both inputs, repeated aliases, or an empty alias is invalid.
+  // For gRPC pagination, set $skiptoken in odata_query to the complete
+  // next_page_token value from a previous gRPC response instead of using
+  // page_token. Do not use an HTTP OData cursor or next-link URL.
+  // An omitted or empty page_token may accompany $skiptoken, but a nonempty
+  // page_token may not. Repeating $skiptoken or leaving it empty is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching TestResult. Use this mask
   // instead of OData $select for gRPC projections.
@@ -256,9 +258,11 @@ message QueryStepsRequest {
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
   // $top limits the entire traversal; initial $skip applies once.
-  // $skiptoken may carry the complete gRPC next_page_token
-  // instead of page_token, not a raw HTTP OData cursor or next-link URL.
-  // Supplying both inputs, repeated aliases, or an empty alias is invalid.
+  // For gRPC pagination, set $skiptoken in odata_query to the complete
+  // next_page_token value from a previous gRPC response instead of using
+  // page_token. Do not use an HTTP OData cursor or next-link URL.
+  // An omitted or empty page_token may accompany $skiptoken, but a nonempty
+  // page_token may not. Repeating $skiptoken or leaving it empty is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching Step. Use this mask instead
   // of OData $select for gRPC projections.
@@ -388,9 +392,11 @@ message QueryMeasurementsRequest {
   // $expand, and $apply because they change the response shape; use the HTTP
   // API for those options.
   // $top limits the entire traversal; initial $skip applies once.
-  // $skiptoken may carry the complete gRPC next_page_token
-  // instead of page_token, not a raw HTTP OData cursor or next-link URL.
-  // Supplying both inputs, repeated aliases, or an empty alias is invalid.
+  // For gRPC pagination, set $skiptoken in odata_query to the complete
+  // next_page_token value from a previous gRPC response instead of using
+  // page_token. Do not use an HTTP OData cursor or next-link URL.
+  // An omitted or empty page_token may accompany $skiptoken, but a nonempty
+  // page_token may not. Repeating $skiptoken or leaving it empty is invalid.
   string odata_query = 1;
   // Optional. Fields to return for each matching Measurement. Use this mask
   // instead of OData $select for gRPC projections.
