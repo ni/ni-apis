@@ -49,20 +49,22 @@ message ErrorInformation {
   string source = 3;
 }
 
-// Represents structured JSON data
+// Represents structured JSON data. Object members may contain any JSON kind,
+// including nested objects and arrays. Every google.protobuf.Value must set
+// a kind; an unset Value fails with INVALID_ARGUMENT.
 message JsonValue {
   // Required. The JSON content.
   // LabVIEW companion: google.protobuf.Struct in the canonical contract.
   // Carries the serialized Struct message bytes, not JSON text.
   bytes value = 1;
-  // Reserved for a schema associated with the JSON content. Schema validation
-  // is not implemented for the preview; requests that set this field fail.
+  // Reserved for a future schema associated with the JSON content. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 2;
   // Optional. Metadata attached to the complete JSON value.
   map<string, ni.protobuf.types.AttributeValue> attributes = 3;
 }
 
-// Represents a condition value.
+// Represents a condition value. Exactly one value must be set.
 message ConditionValue {
   oneof value {
     ni.protobuf.types.Scalar scalar = 1;
@@ -71,8 +73,7 @@ message ConditionValue {
 }
 
 // Represents an immutable operational condition value associated with a Step.
-// Conditions are not updated in place. AddCondition with the same name and a
-// different value replaces the Step's association with another Condition value.
+// Conditions are not updated in place.
 message Condition {
   // Required. Immutable and unique within a Step by exact, case-sensitive name.
   string name = 1;
@@ -87,8 +88,15 @@ message Condition {
 }
 
 // Represents inline measurement data or a reference to externally stored data.
+// On create, set exactly one inline value; setting data_moniker fails with
+// INVALID_ARGUMENT. Responses return scalar and JSON values inline and other
+// value types as data_moniker. Use ReadMeasurementValues to read them inline.
+// Attributes on the value type (for example, JsonValue.attributes) are stored
+// with the value and are separate from Measurement.extension.
 message MeasurementValue {
   oneof value {
+    // Output only. Use the returned moniker with MonikerService.ReadFromMoniker
+    // to read the referenced data.
     ni.datamonikers.v1.Moniker data_moniker = 1;
     ni.protobuf.types.Scalar scalar = 2;
     ni.protobuf.types.Vector vector = 3;
@@ -157,8 +165,11 @@ message Measurement {
   // selects this field replaces the whole value.
   // LabVIEW companion: google.protobuf.Struct in the canonical contract.
   // Carries the serialized Struct message bytes, not JSON text.
+  // Every Value in the Struct must set a kind; an unset Value fails with
+  // INVALID_ARGUMENT.
   bytes extension = 18;
-  // Reserved for a future schema associated with the extension. Must be empty.
+  // Reserved for a future schema associated with the extension. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 19;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
@@ -166,7 +177,7 @@ message Measurement {
   // If all three are set, they are preserved without checking that they agree.
   // Timing on the owning Step or TestResult does not update this Measurement.
   ni.protobuf.types.PrecisionDuration duration = 20;
-  // Output only. Conditions copied from the owning Step.
+  // Output only. The owning Step's current Conditions.
   repeated Condition conditions = 21;
   // Output only.
   ni.protobuf.types.PrecisionTimestamp created_at = 22;
@@ -184,6 +195,7 @@ message Measurement {
   // stores this value as provenance and does not derive Outcome from it.
   string comparison_type = 29;
   // Optional. Labels used to classify the measurement.
+  // See DataStoreService keyword rules.
   repeated string keywords = 30;
 }
 
@@ -229,12 +241,16 @@ message TestResult {
   // selects this field replaces the whole value.
   // LabVIEW companion: google.protobuf.Struct in the canonical contract.
   // Carries the serialized Struct message bytes, not JSON text.
+  // Every Value in the Struct must set a kind; an unset Value fails with
+  // INVALID_ARGUMENT.
   bytes extension = 16;
-  // Reserved for a future schema associated with the extension. Must be empty.
+  // Reserved for a future schema associated with the extension. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 17;
   // Optional. Direct reference to the UUT product definition.
   string uut_id = 18;
   // Optional. Labels used to classify the test result.
+  // See DataStoreService keyword rules.
   repeated string keywords = 19;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
@@ -305,10 +321,14 @@ message Step {
   // that selects this field replaces the whole value.
   // LabVIEW companion: google.protobuf.Struct in the canonical contract.
   // Carries the serialized Struct message bytes, not JSON text.
+  // Every Value in the Struct must set a kind; an unset Value fails with
+  // INVALID_ARGUMENT.
   bytes extension = 14;
-  // Reserved for a future schema associated with the extension. Must be empty.
+  // Reserved for a future schema associated with the extension. Must be
+  // empty; a nonempty value fails with INVALID_ARGUMENT.
   string schema_id = 15;
   // Optional. Labels used to classify the step.
+  // See DataStoreService keyword rules.
   repeated string keywords = 16;
   // Optional. Stored at microsecond precision; additional precision is dropped.
   // When exactly two of start_date_time, end_date_time, and duration are set,
