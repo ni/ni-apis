@@ -19,8 +19,10 @@ option ruby_package = "NI::Measurements::Data::V2";
 // step executions, and measurements. Conditions are managed through their
 // owning Steps.
 //
-// Requests are subject to service-defined limits. An operation that exceeds a
-// limit fails with RESOURCE_EXHAUSTED before changing data.
+// Requests are subject to service-defined limits. Exceeding a batch item,
+// nested-create, condition-propagation, or delete-cascade limit returns
+// RESOURCE_EXHAUSTED before changing data. An oversized page_size is capped;
+// too many keywords return INVALID_ARGUMENT.
 // Create and update responses populate canonical relationship ID fields and
 // omit nested and expanded related resources.
 //
@@ -46,9 +48,12 @@ option ruby_package = "NI::Measurements::Data::V2";
 // an HTTP OData cursor or next-link URL. Repeated or empty $skiptoken is
 // invalid. An omitted or empty page_token may accompany $skiptoken; a nonempty
 // page_token may not. Omit page_token on the first page. Use the same Query
-// RPC and data store, and repeat the same odata_query and read_mask when
-// continuing. Return tokens unchanged. page_size may change, and you may
-// switch between page_token and $skiptoken between pages.
+// RPC and data store. Keep the other query options and read_mask unchanged,
+// but replace $skiptoken with the latest next_page_token on each continuation
+// or remove it when using page_token. Repeating an odata_query that contains
+// a stale $skiptoken can replay the previous page or return INVALID_ARGUMENT
+// when switching to page_token. Return tokens unchanged. page_size may change,
+// and you may switch between page_token and $skiptoken between pages.
 // An unset or zero page_size uses the service default; values above the
 // service maximum are capped, and negative values fail with INVALID_ARGUMENT.
 //
@@ -100,8 +105,9 @@ service DataStoreService {
   rpc UpdateStep(UpdateStepRequest) returns (Step);
   rpc BatchUpdateSteps(BatchUpdateStepsRequest) returns (BatchUpdateStepsResponse);
 
-  // Adds a Condition to the Step. Reusing the same name and value has no
-  // effect; a Condition with the same name and a different value replaces it.
+  // Adds a Condition to the Step. If the Step already has a Condition with
+  // this name, an identical Condition has no effect; one that differs in any
+  // field, including units, value_label, or condition_type, replaces it.
   // The Step's own Measurements are updated; child Steps, their Measurements,
   // and other Steps are unchanged.
   rpc AddCondition(AddConditionRequest) returns (AddConditionResponse);
@@ -446,8 +452,9 @@ message BatchUpdateMeasurementsResponse {
 
 message AddMeasurementMetadataRequest {
   // Required. The measurement identifier. Added metadata must already be
-  // linked to the parent TestResult; otherwise, the request fails with
-  // NOT_FOUND.
+  // linked to the parent TestResult. An existing metadata item that is not
+  // linked to the parent TestResult returns INVALID_ARGUMENT.
+  // A missing metadata item returns NOT_FOUND.
   string measurement_id = 1;
   repeated string software_item_ids = 2;
   repeated string hardware_item_ids = 3;
