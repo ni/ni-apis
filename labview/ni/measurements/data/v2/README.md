@@ -27,6 +27,7 @@ the canonical files. Only these items differ:
 | `software_items = 26`, `hardware_items = 27`, `test_adapters = 28` in `Measurement` | Reserved numbers and names | Same as above |
 | `repeated Step steps = 25` in `TestResult` | `reserved 25; reserved "steps";` | LabVIEW clients create each resource with its own call |
 | `repeated Measurement measurements = 25` in `Step` | `reserved 25; reserved "measurements";` | Same as above |
+| `MeasurementValue upper_limit = 8`, `MeasurementValue lower_limit = 9` in `Measurement` | `repeated MeasurementValue upper_limit = 8`, `repeated MeasurementValue lower_limit = 9` | A LabVIEW cluster cannot leave a limit absent. An empty array sends nothing |
 | `import "google/protobuf/struct.proto"` and `import "ni/measurements/metadata/v1/metadata_store.proto"` | Removed | No longer used |
 | Service file imports `data_store.proto` | Imports `data_store_labview.proto` | Points at the companion |
 
@@ -35,6 +36,12 @@ the canonical files. Only these items differ:
 - A `bytes` field that replaces a `Struct` carries the binary-serialized
   `google.protobuf.Struct` message, not JSON text. Send zero-length bytes when
   there is no value.
+- Send `Measurement.upper_limit` and `lower_limit` as arrays of zero or one
+  element. An empty array omits the limit. When reading, a limit is present
+  when its array has one element. Extra elements are merged by protobuf into
+  the server's singular field, so the service cannot reject the original
+  array length. Different `MeasurementValue` oneof arms use the last arm;
+  repeated fields within the same arm can accumulate. Send at most one element.
 - Link metadata by ID or alias with `uut_instance_id`, `operator_id`,
   `test_station_id`, `test_description_id`, `uut_id`, `Step.test_id`,
   `software_item_ids`, `hardware_item_ids`, and `test_adapter_ids`. Create new

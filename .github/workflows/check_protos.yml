@@ -31,3 +31,6 @@ jobs:
       - name: Check .proto files
         run: poetry run python _check_protos.py
         working-directory: ./.github/check_protos
+      - name: Test LabVIEW companion checker
+        run: poetry run python -m unittest discover -p "test_*.py"
+        working-directory: ./.github/check_protos
