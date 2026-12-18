@@ -19,7 +19,10 @@ option ruby_package = "NI::Measurements::Data::V2";
 // step executions, and measurements. Conditions are managed through their
 // owning Steps.
 //
-// Requests are subject to service-defined limits. Exceeding nested-create
+// Requests are subject to service-defined limits. Exceeding a batch item,
+// nested-create, condition-propagation, or delete-cascade limit returns
+// RESOURCE_EXHAUSTED before changing data. An oversized page_size is capped;
+// too many keywords return INVALID_ARGUMENT.
 // limits or the batch item cap returns RESOURCE_EXHAUSTED before changing data.
 // An oversized page_size is capped; too many keywords return INVALID_ARGUMENT.
 // Create and update responses populate canonical relationship ID fields and
