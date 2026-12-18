@@ -39,7 +39,7 @@ A companion may differ from its canonical file only in these ways:
 |---|---|
 | A recursive well-known type (`google.protobuf.Struct`) | Replace it with `bytes` at the same field number and name. The bytes carry the binary-serialized message |
 | A field LabVIEW cannot use | Remove it and reserve both its number and its name |
-| A singular message field that a LabVIEW client must be able to omit | Make it `repeated` with the same name, number, and message type, outside any `oneof`. Zero or one element is wire-compatible with the singular field; list the field in the companion's `README.md` |
+| An allowlisted singular message field that a LabVIEW client must be able to omit | Make it `repeated` with the same name, number, and message type, outside any `oneof`. Zero or one element is wire-compatible with the singular field; add the field to `REPEATED_PRESENCE_FIELDS` in the checker and list it in the companion's `README.md` |
 | Imports | Import companions instead of canonical files, and drop imports that are no longer used |
 | Comments | Add notes for LabVIEW client authors |
 
@@ -66,6 +66,7 @@ To run it locally:
 ```bash
 cd .github/check_protos
 poetry install
+poetry run python -m unittest discover -p "test_*.py"
 poetry run python _check_protos.py
 ```
 

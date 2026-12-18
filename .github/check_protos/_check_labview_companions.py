@@ -21,6 +21,9 @@ STRUCT_TYPE = ".google.protobuf.Struct"
 RECURSIVE_WELL_KNOWN_TYPES = {STRUCT_TYPE, ".google.protobuf.Value", ".google.protobuf.ListValue"}
 ANY_TYPE = ".google.protobuf.Any"
 MAX_ONEOF_DEPTH = 2
+REPEATED_PRESENCE_FIELDS = {
+    ".ni.measurements.data.v2.Measurement": {"upper_limit", "lower_limit"},
+}
 
 
 def check_labview_companions(repo_root: pathlib.Path) -> list[str]:
@@ -147,7 +150,8 @@ def _compare_messages(name: str, canonical: descriptor_pb2.DescriptorProto, comp
             and companion_field.type == FieldDescriptorProto.TYPE_BYTES
         )
         is_message_as_repeated = (
-            canonical_field.type == FieldDescriptorProto.TYPE_MESSAGE
+            canonical_field.name in REPEATED_PRESENCE_FIELDS.get(name, set())
+            and canonical_field.type == FieldDescriptorProto.TYPE_MESSAGE
             and canonical_field.label == FieldDescriptorProto.LABEL_OPTIONAL
             and companion_field.label == FieldDescriptorProto.LABEL_REPEATED
             and not canonical_field.HasField("oneof_index")
