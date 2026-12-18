@@ -104,7 +104,9 @@ service DataStoreService {
   rpc UpdateStep(UpdateStepRequest) returns (Step);
   rpc BatchUpdateSteps(BatchUpdateStepsRequest) returns (BatchUpdateStepsResponse);
 
-  // Adds a Condition to the Step. For the same name, AddCondition compares the
+  // Adds a Condition to the Step. If the Step already has a Condition with
+  // this name, an identical Condition has no effect; one that differs in any
+  // field, including units, value_label, or condition_type, replaces it.
   // full canonical Condition, so changing only units, value_label, or condition_type
   // replaces the association. Reusing an equivalent Condition has no effect.
   // The Step's own Measurements are updated; child Steps, their Measurements,
